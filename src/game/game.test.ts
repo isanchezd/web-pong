@@ -1,54 +1,91 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./constants";
-import { GameController } from "./controllers/game.controller";
-import { Game } from "./game";
+import { Game, createGameConfig } from "./game";
+import { PONG_SCENE_KEY, PongScene } from "./scenes/pong.scene";
 
-describe("Game integration", () => {
+const phaserMock = vi.hoisted(() => {
+  class FakePhaserGame {
+    public static instances: FakePhaserGame[] = [];
+    public readonly config: unknown;
+    public pause = vi.fn();
+    public resume = vi.fn();
+    public destroy = vi.fn();
+
+    constructor(config: unknown) {
+      this.config = config;
+      FakePhaserGame.instances.push(this);
+    }
+  }
+
+  class Scene {
+    public readonly key: string;
+
+    constructor(key: string) {
+      this.key = key;
+    }
+  }
+
+  return { FakePhaserGame, Scene };
+});
+
+// Phaser needs a browser (`window`) to load, so the game is checked against a minimal fake.
+vi.mock("phaser", () => ({
+  default: {
+    AUTO: 0,
+    Game: phaserMock.FakePhaserGame,
+    Scene: phaserMock.Scene
+  }
+}));
+
+function createDomElements() {
+  return {
+    board: {} as HTMLElement,
+    counterJ1: { textContent: "" } as HTMLElement,
+    counterJ2: { textContent: "" } as HTMLElement
+  };
+}
+
+describe("Game", () => {
   beforeEach(() => {
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: {
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn()
-      }
-    });
+    phaserMock.FakePhaserGame.instances.length = 0;
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
+  it("builds a Phaser config with the board container, size and pong scene", () => {
+    const domElements = createDomElements();
+
+    const config = createGameConfig(domElements);
+
+    expect(config.type).toBe(0);
+    expect(config.parent).toBe(domElements.board);
+    expect(config.width).toBe(CANVAS_WIDTH);
+    expect(config.height).toBe(CANVAS_HEIGHT);
+    expect(config.transparent).toBe(true);
+    expect(config.scene).toBeInstanceOf(PongScene);
+    expect((config.scene as unknown as { key: string }).key).toBe(PONG_SCENE_KEY);
   });
 
-  it("wires game controller lifecycle and sets board dimensions", () => {
-    const startSpy = vi.spyOn(GameController.prototype, "start");
-    const stopSpy = vi.spyOn(GameController.prototype, "stop");
-    const destroySpy = vi.spyOn(GameController.prototype, "destroy");
-
-    const board = {
-      width: 0,
-      height: 0,
-      getContext: vi.fn(() => ({}))
-    } as unknown as HTMLCanvasElement;
-
-    const counterJ1 = { textContent: "" } as HTMLElement;
-    const counterJ2 = { textContent: "" } as HTMLElement;
-
-    const game = new Game({ board, counterJ1, counterJ2 });
-
-    expect(board.width).toBe(CANVAS_WIDTH);
-    expect(board.height).toBe(CANVAS_HEIGHT);
+  it("boots Phaser lazily on run and maps the lifecycle to it", () => {
+    const game = new Game(createDomElements());
+    expect(phaserMock.FakePhaserGame.instances).toHaveLength(0);
 
     game.run();
-    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(phaserMock.FakePhaserGame.instances).toHaveLength(1);
+    const phaserGame = phaserMock.FakePhaserGame.instances[0]!;
 
     game.stop();
-    expect(stopSpy).toHaveBeenCalledTimes(1);
-
-    game.destroy();
-    game.destroy();
-    expect(destroySpy).toHaveBeenCalledTimes(1);
+    expect(phaserGame.pause).toHaveBeenCalledTimes(1);
 
     game.run();
-    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(phaserMock.FakePhaserGame.instances).toHaveLength(1);
+    expect(phaserGame.resume).toHaveBeenCalledTimes(1);
+
+    game.destroy();
+    game.destroy();
+    expect(phaserGame.destroy).toHaveBeenCalledTimes(1);
+    expect(phaserGame.destroy).toHaveBeenCalledWith(true);
+
+    game.run();
+    expect(phaserMock.FakePhaserGame.instances).toHaveLength(1);
   });
 });

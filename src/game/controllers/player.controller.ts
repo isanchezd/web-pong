@@ -1,40 +1,31 @@
 import { CANVAS_HEIGHT, PLAYER_HEIGHT, PLAYER_SPEED } from "../constants";
 import { Player } from "../class/entities/player";
+import { KeyStateReader } from "../interfaces/key-state";
 
 export class PlayerController {
   private _keyCodeUp: string;
   private _keyCodeDown: string;
   private _player: Player;
-  private _pressedKeys: Set<string> = new Set();
-  private _boundKeyDown: (e: KeyboardEvent) => void;
-  private _boundKeyUp: (e: KeyboardEvent) => void;
+  private _keyboard: KeyStateReader;
 
   public get player(): Player {
     return this._player;
   }
 
-  constructor(player: Player, keyCodeUp: string, keyCodeDown: string) {
+  constructor(player: Player, keyboard: KeyStateReader, keyCodeUp: string, keyCodeDown: string) {
     this._player = player;
+    this._keyboard = keyboard;
     this._keyCodeUp = keyCodeUp;
     this._keyCodeDown = keyCodeDown;
-    this._boundKeyDown = (e: KeyboardEvent) => this._pressedKeys.add(e.code);
-    this._boundKeyUp = (e: KeyboardEvent) => this._pressedKeys.delete(e.code);
-    document.addEventListener('keydown', this._boundKeyDown);
-    document.addEventListener('keyup', this._boundKeyUp);
   }
 
   public update(): void {
-    if (this._pressedKeys.has(this._keyCodeUp)) {
+    if (this._keyboard.isDown(this._keyCodeUp)) {
       this._moveUp();
     }
-    if (this._pressedKeys.has(this._keyCodeDown)) {
+    if (this._keyboard.isDown(this._keyCodeDown)) {
       this._moveDown();
     }
-  }
-
-  public destroy(): void {
-    document.removeEventListener('keydown', this._boundKeyDown);
-    document.removeEventListener('keyup', this._boundKeyUp);
   }
 
   private _moveUp(): void {

@@ -1,53 +1,36 @@
-import { Ball } from './class/entities/ball';
-import { Player } from './class/entities/player';
-import { 
-    CANVAS_WIDTH, 
-    CANVAS_HEIGHT,
-    X_J1,
-    Y_PLAYER,
-    COLOR_J1,
-    KEY_CODE_UP_J1,
-    KEY_CODE_DOWN_J1,
-    X_J2,
-    COLOR_J2,
-    KEY_CODE_UP_J2,
-    KEY_CODE_DOWN_J2,
-    X_BALL,
-    Y_BALL,
-    COLOR_BALL,
-} from './constants';
-import { BallController } from './controllers/ball.controller';
-import { CounterController } from './controllers/counter.controller';
-import { GameController } from './controllers/game.controller';
-import { PlayerController } from './controllers/player.controller';
-import { BallRender } from './renders/ball.render';
-import { PlayerRender } from './renders/player.render';
+import Phaser from 'phaser';
 
-export interface GameDomElements {
-  board: HTMLCanvasElement;
-  counterJ1: HTMLElement;
-  counterJ2: HTMLElement;
+import { CANVAS_HEIGHT, CANVAS_WIDTH } from './constants';
+import { PongScene, ScoreboardElements } from './scenes/pong.scene';
+
+export interface GameDomElements extends ScoreboardElements {
+  /** Container where Phaser inserts the game canvas. */
+  board: HTMLElement;
 }
 
+export function createGameConfig(domElements: GameDomElements): Phaser.Types.Core.GameConfig {
+  return {
+    type: Phaser.AUTO,
+    title: 'Web Pong',
+    parent: domElements.board,
+    width: CANVAS_WIDTH,
+    height: CANVAS_HEIGHT,
+    transparent: true,
+    scene: new PongScene({
+      counterJ1: domElements.counterJ1,
+      counterJ2: domElements.counterJ2
+    })
+  };
+}
 
-export class Game{
-    private _canvas: HTMLCanvasElement;
-    private _gameController: GameController;
+export class Game {
+    private _config: Phaser.Types.Core.GameConfig;
+    private _phaserGame: Phaser.Game | null;
     private _isDestroyed: boolean;
 
     constructor(domElements: GameDomElements) {
-        this._canvas = domElements.board;
-        this._canvas.width = CANVAS_WIDTH;
-        this._canvas.height = CANVAS_HEIGHT;
-        this._gameController = new GameController(
-          this._canvas, 
-          new PlayerController(new Player('J1', X_J1, Y_PLAYER, COLOR_J1), KEY_CODE_UP_J1, KEY_CODE_DOWN_J1),
-          new PlayerController(new Player('J2', X_J2, Y_PLAYER, COLOR_J2), KEY_CODE_UP_J2, KEY_CODE_DOWN_J2),
-          new BallController(new Ball(X_BALL, Y_BALL, COLOR_BALL)),
-          new CounterController(domElements.counterJ1),
-          new CounterController(domElements.counterJ2),
-          new PlayerRender(),
-          new BallRender());
+        this._config = createGameConfig(domElements);
+        this._phaserGame = null;
         this._isDestroyed = false;
     }
 
@@ -56,11 +39,16 @@ export class Game{
           return;
         }
 
-        this._gameController.start();
+        if (this._phaserGame === null) {
+          this._phaserGame = new Phaser.Game(this._config);
+          return;
+        }
+
+        this._phaserGame.resume();
     }
 
     public stop(): void {
-      this._gameController.stop();
+      this._phaserGame?.pause();
     }
 
     public destroy(): void {
@@ -68,8 +56,9 @@ export class Game{
         return;
       }
 
-      this._gameController.destroy();
+      this._phaserGame?.destroy(true);
+      this._phaserGame = null;
       this._isDestroyed = true;
     }
-    
+
 }
