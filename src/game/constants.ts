@@ -4,6 +4,10 @@ export const CANVAS_HEIGHT = 600;
 
 // Rendering game settings
 export const FPS: number = 60;
+// The simulation advances in fixed steps of 1000 / FPS ms, independent of the display refresh rate.
+export const FIXED_TIME_STEP_MS: number = 1000 / FPS;
+// Upper bound of simulation steps per rendered frame, so a long stall cannot trigger a catch-up spiral.
+export const MAX_STEPS_PER_FRAME: number = 5;
 export const BALL_SPEED: number = 2;
 export const PLAYER_SPEED: number = 15;
 

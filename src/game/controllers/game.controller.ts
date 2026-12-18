@@ -1,54 +1,51 @@
-import { FPS } from "../constants";
+import { FIXED_TIME_STEP_MS, MAX_STEPS_PER_FRAME } from "../constants";
 import { BallCollisionHandler } from "../handlers/ball-collision.handler";
 import { PointWinner, ScoreHandler } from "../handlers/score.handler";
-import { CanvasCleanerHelper } from "../helpers/canvas-cleaner.helper";
 import { GameState } from "../interfaces/game-state";
-import { BallRender } from "../renders/ball.render";
-import { PlayerRender } from "../renders/player.render";
+import { GameItemRender } from "../renders/game-item.render";
 import { BallController } from "./ball.controller";
 import { CounterController } from "./counter.controller";
 import { PlayerController } from "./player.controller";
 
+// Starting half a step in keeps small frame-time jitter from alternating 0 and 2 steps per frame.
+const INITIAL_ACCUMULATOR_MS = FIXED_TIME_STEP_MS / 2;
+
+export interface GameRenders {
+  player1: GameItemRender;
+  player2: GameItemRender;
+  ball: GameItemRender;
+}
+
+/**
+ * Engine-agnostic game rules. The Phaser scene calls `update(delta)` every frame;
+ * the simulation advances in fixed steps of `FIXED_TIME_STEP_MS` so the game
+ * plays at the same speed on any display refresh rate.
+ */
 export class GameController {
-  private _canvas: HTMLCanvasElement;
-  private _ctx: CanvasRenderingContext2D;
   private _player1Controller: PlayerController;
   private _player2Controller: PlayerController;
   private _ballController: BallController;
   private _counterJ1Controller: CounterController;
   private _counterJ2Controller: CounterController;
-  private _playerRender: PlayerRender;
-  private _ballRender: BallRender;
-  private _intervalRef: ReturnType<typeof setInterval> | null;
-  private _isDestroyed: boolean;
+  private _renders: GameRenders;
+  private _accumulatorMs: number;
   private _state: GameState;
 
   constructor(
-    canvas: HTMLCanvasElement,
     player1Controller: PlayerController,
     player2Controller: PlayerController,
     ballController: BallController,
     counterJ1Controller: CounterController,
     counterJ2Controller: CounterController,
-    playerRender: PlayerRender,
-    ballRender: BallRender
+    renders: GameRenders
   ) {
-    this._canvas = canvas;
-    const canvasContext = this._canvas.getContext('2d');
-    if (!canvasContext) {
-      throw new Error('Unable to acquire 2D rendering context');
-    }
-
-    this._ctx = canvasContext;
     this._player1Controller = player1Controller;
     this._player2Controller = player2Controller;
     this._ballController = ballController;
     this._counterJ1Controller = counterJ1Controller;
     this._counterJ2Controller = counterJ2Controller;
-    this._playerRender = playerRender;
-    this._ballRender = ballRender;
-    this._intervalRef = null;
-    this._isDestroyed = false;
+    this._renders = renders;
+    this._accumulatorMs = INITIAL_ACCUMULATOR_MS;
     this._state = {
       player1: this._player1Controller.player,
       player2: this._player2Controller.player,
@@ -60,40 +57,31 @@ export class GameController {
     };
   }
 
-  public start(): void {
-    if (this._isDestroyed) {
-      return;
+  public update(deltaMs: number): void {
+    this._accumulatorMs += deltaMs;
+
+    let steps = 0;
+    while (this._accumulatorMs >= FIXED_TIME_STEP_MS && steps < MAX_STEPS_PER_FRAME) {
+      this._step();
+      this._accumulatorMs -= FIXED_TIME_STEP_MS;
+      steps++;
     }
 
-    if (this._intervalRef !== null) {
-      return;
+    if (this._accumulatorMs >= FIXED_TIME_STEP_MS) {
+      // Too far behind (e.g. after a long stall): drop the backlog instead of fast-forwarding.
+      this._accumulatorMs = INITIAL_ACCUMULATOR_MS;
     }
 
-    this._intervalRef = setInterval(() => {
-      this._gameLoop();
-    }, 1000 / FPS);
-
+    this.render();
   }
 
-  public stop(): void {
-    if (this._intervalRef !== null) {
-      clearInterval(this._intervalRef);
-      this._intervalRef = null;
-    }
+  public render(): void {
+    this._renders.player1.render(this._state.player1);
+    this._renders.player2.render(this._state.player2);
+    this._renders.ball.render(this._state.ball);
   }
 
-  public destroy(): void {
-    if (this._isDestroyed) {
-      return;
-    }
-
-    this.stop();
-    this._player1Controller.destroy();
-    this._player2Controller.destroy();
-    this._isDestroyed = true;
-  }
-
-  private _gameLoop(): void {
+  private _step(): void {
     this._player1Controller.update();
     this._player2Controller.update();
     this._ballController.move();
@@ -102,31 +90,6 @@ export class GameController {
     if (pointWinner !== null) {
       this._applyPoint(pointWinner);
     }
-
-    CanvasCleanerHelper.clean(this._ctx);
-    this._playerRender.render({
-      ctx: this._ctx,
-      color: this._state.player1.color,
-      x: this._state.player1.x,
-      y: this._state.player1.y,
-      width: this._state.player1.width,
-      height: this._state.player1.height
-    });
-    this._playerRender.render({
-      ctx: this._ctx,
-      color: this._state.player2.color,
-      x: this._state.player2.x,
-      y: this._state.player2.y,
-      width: this._state.player2.width,
-      height: this._state.player2.height
-    });
-    this._ballRender.render({
-      ctx: this._ctx,
-      color: this._state.ball.color,
-      x: this._state.ball.x,
-      y: this._state.ball.y,
-      radius: this._state.ball.radius
-    });
   }
 
   private _applyPoint(pointWinner: PointWinner): void {

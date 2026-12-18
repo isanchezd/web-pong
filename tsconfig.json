@@ -9,6 +9,7 @@
     "noUnusedParameters": true,
     "exactOptionalPropertyTypes": true,
     "noEmit": true,
+    "skipLibCheck": true,
     "rootDir": "src"
   },
   "include": ["src/**/*.ts"],

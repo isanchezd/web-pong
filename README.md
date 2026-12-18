@@ -2,7 +2,7 @@
 
 A classic Pong game for two players on the same keyboard, running in the browser.
 
-Built with TypeScript and bundled with Vite.
+Built with TypeScript and [Phaser 4](https://phaser.io), bundled with Vite.
 
 ## Requirements
 
