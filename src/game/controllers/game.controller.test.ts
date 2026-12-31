@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Ball } from "../class/entities/ball";
 import { Player } from "../class/entities/player";
-import { FIXED_TIME_STEP_MS, MAX_STEPS_PER_FRAME } from "../constants";
+import { FIXED_TIME_STEP_MS, MAX_STEPS_PER_FRAME, Y_PLAYER } from "../constants";
 import { BallCollisionHandler } from "../handlers/ball-collision.handler";
 import { ScoreHandler } from "../handlers/score.handler";
 import { GameItemRender } from "../renders/game-item.render";
@@ -20,15 +20,9 @@ function buildGameController() {
   const player2 = new Player("J2", 950, 100, "#00f");
   const ball = new Ball(500, 300, "#000", 20);
 
-  const player1Controller = {
-    player: player1,
-    update: vi.fn()
-  } as unknown as PlayerController;
-
-  const player2Controller = {
-    player: player2,
-    update: vi.fn()
-  } as unknown as PlayerController;
+  const keyboard = { isDown: () => false };
+  const player1Controller = new PlayerController(player1, keyboard, "KeyQ", "KeyA");
+  const player2Controller = new PlayerController(player2, keyboard, "KeyP", "Semicolon");
 
   const ballController = {
     ball,
@@ -85,6 +79,8 @@ describe("GameController", () => {
   it("runs one simulation step per fixed time step and renders entities", () => {
     const data = buildGameController();
 
+    vi.spyOn(data.player1Controller, "update");
+    vi.spyOn(data.player2Controller, "update");
     const collisionSpy = vi.spyOn(BallCollisionHandler, "handle").mockImplementation(() => undefined);
     const scoreSpy = vi.spyOn(ScoreHandler, "handle").mockReturnValue(null);
 
@@ -92,6 +88,8 @@ describe("GameController", () => {
 
     expect(data.player1Controller.update).toHaveBeenCalledTimes(1);
     expect(data.player2Controller.update).toHaveBeenCalledTimes(1);
+    expect(data.player1.y).toBe(100);
+    expect(data.player2.y).toBe(100);
     expect(data.ballController.move).toHaveBeenCalledTimes(1);
     expect(collisionSpy).toHaveBeenCalledTimes(1);
     expect(scoreSpy).toHaveBeenCalledTimes(1);
@@ -126,7 +124,7 @@ describe("GameController", () => {
     expect(data.ballController.move).toHaveBeenCalledTimes(MAX_STEPS_PER_FRAME);
   });
 
-  it("applies score effect and resets ball when J1 scores", () => {
+  it("updates the score and resets both paddles and the ball when J1 scores", () => {
     const data = buildGameController();
 
     vi.spyOn(BallCollisionHandler, "handle").mockImplementation(() => undefined);
@@ -136,11 +134,13 @@ describe("GameController", () => {
 
     expect(data.counterJ1Controller.setPoint).toHaveBeenCalledWith(1);
     expect(data.counterJ2Controller.setPoint).not.toHaveBeenCalled();
+    expect(data.player1.y).toBe(Y_PLAYER);
+    expect(data.player2.y).toBe(Y_PLAYER);
     expect(data.ballController.reset).toHaveBeenCalledTimes(1);
     expect(data.ballController.xSpeed).toBe(-4);
   });
 
-  it("applies score effect and resets ball when J2 scores", () => {
+  it("updates the score and resets both paddles and the ball when J2 scores", () => {
     const data = buildGameController();
     data.ballController.xSpeed = -4;
 
@@ -151,6 +151,8 @@ describe("GameController", () => {
 
     expect(data.counterJ2Controller.setPoint).toHaveBeenCalledWith(1);
     expect(data.counterJ1Controller.setPoint).not.toHaveBeenCalled();
+    expect(data.player1.y).toBe(Y_PLAYER);
+    expect(data.player2.y).toBe(Y_PLAYER);
     expect(data.ballController.reset).toHaveBeenCalledTimes(1);
     expect(data.ballController.xSpeed).toBe(4);
   });

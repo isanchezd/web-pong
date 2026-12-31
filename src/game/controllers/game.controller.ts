@@ -105,6 +105,8 @@ export class GameController {
       this._ballController.xSpeed = Math.abs(this._ballController.xSpeed);
     }
 
+    this._player1Controller.reset();
+    this._player2Controller.reset();
     this._ballController.reset();
   }
 
