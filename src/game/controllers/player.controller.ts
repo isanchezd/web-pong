@@ -1,4 +1,4 @@
-import { CANVAS_HEIGHT, PLAYER_HEIGHT, PLAYER_SPEED } from "../constants";
+import { CANVAS_HEIGHT, PLAYER_HEIGHT, PLAYER_SPEED, Y_PLAYER } from "../constants";
 import { Player } from "../class/entities/player";
 import { KeyStateReader } from "../interfaces/key-state";
 
@@ -26,6 +26,10 @@ export class PlayerController {
     if (this._keyboard.isDown(this._keyCodeDown)) {
       this._moveDown();
     }
+  }
+
+  public reset(): void {
+    this._player.y = Y_PLAYER;
   }
 
   private _moveUp(): void {
